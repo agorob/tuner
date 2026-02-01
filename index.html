@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accordatore Cromatico Pro</title>
+    <!-- Icona Tab -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827;
+            color: #f3f4f6;
+        }
+
+        .tuner-display { transition: color 0.15s ease-out; }
+
+        /* Stile Slider */
+        .slider-track {
+            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 45%, rgba(255,255,255,0.5) 49%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0.5) 51%, rgba(255,255,255,0.1) 55%, transparent 100%);
+        }
+
+        /* Ago e Testo fluo */
+        .needle { transition: left 0.1s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.2s; box-shadow: 0 0 10px currentColor; }
+        .glowing-text { text-shadow: 0 0 20px rgba(16, 185, 129, 0.5); }
+    </style>
+</head>
+<body class="h-screen w-full flex flex-col items-center justify-between p-4 relative bg-gray-900">
+
+    <!-- Header -->
+    <header class="w-full flex justify-center pt-2 z-10">
+        <h1 class="text-3xl font-bold text-white tracking-tight drop-shadow-lg">Accordatore</h1>
+    </header>
+
+    <!-- Main Tuner Interface -->
+    <main class="flex-1 flex flex-col items-center justify-center w-full max-w-2xl gap-3" id="main-ui">
+
+        <!-- Quadrante Nota -->
+        <div class="relative flex flex-col items-center justify-center h-64 w-64 rounded-full border-4 border-gray-800 bg-gray-900 shadow-2xl transition-colors duration-300" id="circle-display">
+            <div class="flex items-baseline relative top-2">
+                <span id="note-name" class="text-9xl font-black tuner-display text-gray-600">--</span>
+                <span id="note-octave" class="text-4xl font-semibold text-gray-500 ml-1 tuner-display"></span>
+            </div>
+            <div id="freq-display" class="absolute bottom-10 text-gray-500 font-mono text-sm tracking-widest mt-2">0.0 Hz</div>
+        </div>
+
+        <!-- Stato (Perfetto/Crescente/Calante) -->
+        <div id="status-text" class="h-6 font-medium tracking-wider text-gray-400 uppercase text-sm"></div>
+
+        <!-- Slider Centesimi -->
+        <div class="w-full relative mt-1">
+            <div class="flex justify-between text-xs text-gray-600 font-mono mb-2 px-1">
+                <span>-50</span><span>-10</span><span class="text-gray-400">0</span><span>+10</span><span>+50</span>
+            </div>
+            <div class="h-12 bg-gray-800 rounded-lg relative overflow-hidden slider-track border border-gray-700 w-full shadow-inner">
+                <!-- Marker Centrale -->
+                <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-gray-500 opacity-30 transform -translate-x-1/2"></div>
+                <!-- Zona Verde -->
+                <div class="absolute left-1/2 top-1/4 bottom-1/4 w-[4%] bg-gray-700 opacity-20 transform -translate-x-1/2 rounded"></div>
+                <!-- Ago -->
+                <div id="needle" class="absolute top-1 bottom-1 w-1.5 bg-red-500 rounded-full left-1/2 transform -translate-x-1/2 needle"></div>
+            </div>
+            <div class="text-center mt-2 font-mono text-gray-500"><span id="cents-display">0</span> cents</div>
+        </div>
+
+        <!-- Pulsanti Controllo -->
+        <div class="mt-1 flex flex-col items-center">
+            <button id="start-btn" class="px-8 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-full transition-all transform hover:scale-105 shadow-lg shadow-emerald-900/50 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
+                </svg>
+                Attiva Microfono
+            </button>
+            <button id="stop-btn" class="hidden px-8 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-full transition-all transform hover:scale-105 shadow-lg shadow-red-900/50 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" />
+                </svg>
+                Stop
+            </button>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full flex flex-col items-center gap-3 pb-4 z-10">
+        <div class="w-64 border-t border-gray-800 my-1"></div>
+        <div class="flex flex-wrap justify-center gap-3 w-full max-w-2xl px-4">
+            <a href="https://sites.google.com/ic7bo.istruzioneer.it/agostini/app-didattiche" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs sm:text-sm font-medium rounded-lg transition-colors text-center border border-gray-700 shadow-sm whitespace-nowrap">Suoni & Rumori / App</a>
+            <a href="https://sites.google.com/ic7bo.istruzioneer.it/agostini/home" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs sm:text-sm font-medium rounded-lg transition-colors text-center border border-gray-700 shadow-sm whitespace-nowrap">Suoni & Rumori - Sito principale</a>
+        </div>
+        <span class="text-xs text-gray-500 font-mono">©Roberto Agostini 2026</span>
+    </footer>
+
+    <script>
+        // --- LOGICA AUDIO AVANZATA ---
+        const A4 = 440;
+        const NOTE_STRINGS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        const STRICT_TOLERANCE = 2; // Tolleranza +/- 2 cents
+
+        // DOM Elements
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const noteNameEl = document.getElementById('note-name');
+        const noteOctaveEl = document.getElementById('note-octave');
+        const freqDisplayEl = document.getElementById('freq-display');
+        const centsDisplayEl = document.getElementById('cents-display');
+        const needleEl = document.getElementById('needle');
+        const circleDisplay = document.getElementById('circle-display');
+        const statusText = document.getElementById('status-text');
+
+        let audioContext;
+        let analyser;
+        let microphoneStream;
+        let dataArray;
+        let isActive = false;
+
+        startBtn.addEventListener('click', async () => {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("Il tuo browser non supporta l'API Audio.");
+                }
+
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+
+                // Accesso al microfono
+                microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                const source = audioContext.createMediaStreamSource(microphoneStream);
+                analyser = audioContext.createAnalyser();
+
+                // Filtro Low-Pass (Migliora stabilità sulle note basse)
+                const lowPassFilter = audioContext.createBiquadFilter();
+                lowPassFilter.type = "lowpass";
+                lowPassFilter.frequency.value = 1000;
+                lowPassFilter.Q.value = 1;
+
+                source.connect(lowPassFilter);
+                lowPassFilter.connect(analyser);
+
+                analyser.fftSize = 2048;
+                dataArray = new Float32Array(analyser.fftSize);
+
+                if (audioContext.state === 'suspended') {
+                    await audioContext.resume();
+                }
+
+                // UI Update
+                startBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+                statusText.innerText = "In ascolto...";
+                isActive = true;
+                updatePitch();
+
+            } catch (err) {
+                console.error("Errore Microfono:", err);
+                alert("Impossibile accedere al microfono. Assicurati di aver dato i permessi.");
+            }
+        });
+
+        stopBtn.addEventListener('click', async () => {
+            isActive = false;
+            if (audioContext && audioContext.state === 'running') {
+                await audioContext.suspend();
+            }
+
+            // Reset UI
+            stopBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            statusText.innerText = "";
+            needleEl.style.opacity = '0.3';
+            needleEl.style.left = '50%';
+            noteNameEl.innerText = "--";
+            noteNameEl.className = "text-9xl font-black tuner-display text-gray-600";
+            noteOctaveEl.innerText = "";
+            freqDisplayEl.innerText = "0.0 Hz";
+            circleDisplay.className = "relative flex flex-col items-center justify-center h-64 w-64 rounded-full border-4 border-gray-800 bg-gray-900 shadow-2xl transition-colors duration-300";
+        });
+
+        // Algoritmo Autocorrelazione (Robust Pitch Detection)
+        function autoCorrelate(buf, sampleRate) {
+            let SIZE = buf.length;
+            let rms = 0;
+            for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
+            rms = Math.sqrt(rms / SIZE);
+
+            if (rms < 0.01) return -1; // Troppo silenzioso
+
+            // Trim del buffer
+            let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+            for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+            for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+            buf = buf.slice(r1, r2);
+            SIZE = buf.length;
+
+            let c = new Array(SIZE).fill(0);
+            for (let i = 0; i < SIZE; i++) for (let j = 0; j < SIZE - i; j++) c[i] = c[i] + buf[j] * buf[j + i];
+
+            let d = 0; while (c[d] > c[d + 1]) d++;
+            let maxval = -1, maxpos = -1;
+            for (let i = d; i < SIZE; i++) if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+            let T0 = maxpos;
+
+            let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+            let a = (x1 + x3 - 2 * x2) / 2;
+            let b = (x3 - x1) / 2;
+            if (a) T0 = T0 - b / (2 * a);
+
+            return sampleRate / T0;
+        }
+
+        function updatePitch() {
+            if (!isActive) return;
+            analyser.getFloatTimeDomainData(dataArray);
+            const frequency = autoCorrelate(dataArray, audioContext.sampleRate);
+
+            if (frequency === -1 || isNaN(frequency)) {
+                needleEl.style.opacity = '0.3';
+            } else {
+                needleEl.style.opacity = '1';
+
+                const noteNum = 12 * (Math.log(frequency / A4) / Math.log(2));
+                const noteIdeal = Math.round(noteNum) + 69;
+                const noteName = NOTE_STRINGS[noteIdeal % 12];
+                const octave = Math.floor(noteIdeal / 12) - 1;
+                const freqIdeal = A4 * Math.pow(2, (noteIdeal - 69) / 12);
+                const detune = Math.floor(1200 * Math.log(frequency / freqIdeal) / Math.log(2));
+
+                noteNameEl.innerText = noteName;
+                noteOctaveEl.innerText = octave;
+                freqDisplayEl.innerText = frequency.toFixed(1) + " Hz";
+                centsDisplayEl.innerText = (detune > 0 ? "+" : "") + detune;
+
+                // Visualizzazione Accordatura
+                const isPerfect = Math.abs(detune) <= STRICT_TOLERANCE;
+
+                if (isPerfect) {
+                    // VERDE (Perfetto)
+                    const greenClass = "text-emerald-400";
+                    noteNameEl.className = `text-9xl font-black tuner-display ${greenClass} glowing-text`;
+                    noteOctaveEl.className = `text-4xl font-semibold ml-1 tuner-display ${greenClass}`;
+                    needleEl.className = `absolute top-0 bottom-0 w-1.5 rounded-full left-1/2 transform -translate-x-1/2 needle bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.8)]`;
+                    circleDisplay.className = `relative flex flex-col items-center justify-center h-64 w-64 rounded-full border-4 bg-gray-900 shadow-2xl transition-colors duration-200 border-emerald-500`;
+                    statusText.innerText = "PERFETTO";
+                    statusText.className = "h-6 font-bold tracking-widest uppercase text-sm text-emerald-400";
+                } else {
+                    // Giallo/Rosso (Scordato)
+                    const isSharp = detune > 0;
+                    noteNameEl.className = "text-9xl font-black tuner-display text-white";
+                    noteOctaveEl.className = "text-4xl font-semibold ml-1 tuner-display text-gray-400";
+                    let needleColor = Math.abs(detune) < 10 ? "bg-yellow-400" : "bg-red-500";
+                    needleEl.className = `absolute top-1 bottom-1 w-1.5 rounded-full left-1/2 transform -translate-x-1/2 needle ${needleColor}`;
+                    circleDisplay.className = "relative flex flex-col items-center justify-center h-64 w-64 rounded-full border-4 border-gray-700 bg-gray-900 shadow-xl transition-colors duration-200";
+                    statusText.innerText = isSharp ? "CRESCENTE" : "CALANTE";
+                    statusText.className = `h-6 font-medium tracking-wider uppercase text-sm ${isSharp ? 'text-yellow-500' : 'text-red-500'}`;
+                }
+
+                // Posizione Ago
+                let percentage = 50 + (detune);
+                if (percentage < 2) percentage = 2;
+                if (percentage > 98) percentage = 98;
+                needleEl.style.left = `${percentage}%`;
+            }
+            requestAnimationFrame(updatePitch);
+        }
+    </script>
+</body>
+</html>
